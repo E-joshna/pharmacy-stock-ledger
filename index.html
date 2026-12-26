@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pharmacy Stock Ledger — Expiry &amp; Inventory Audit System</title>
+  <meta name="description" content="A digital pharmacy stock expiry and inventory audit prototype supporting batch-wise tracking, FEFO dispensing, near-expiry alerts, and accountable audit logs." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Masthead & Navigation -->
+    <header class="site-header">
+      <div class="header-inner">
+        <a href="#overview" class="brand" data-nav="overview" aria-label="Pharmacy Stock Ledger Home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <rect x="2.5" y="2.5" width="19" height="19" rx="3.5" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M12 7.5V16.5M7.5 12H16.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>Pharmacy Stock Ledger</strong>
+            <small>Expiry &amp; Inventory Audit</small>
+          </span>
+        </a>
+
+        <nav class="main-nav" aria-label="Primary navigation">
+          <button class="nav-link active" data-nav="overview">Overview</button>
+          <button class="nav-link" data-nav="inventory">Inventory</button>
+          <button class="nav-link" data-nav="alerts">
+            Alerts
+            <span class="nav-count" id="navAlertCount" aria-label="Active alerts">0</span>
+          </button>
+          <button class="nav-link" data-nav="audit">Audit Log</button>
+          <button class="nav-link" data-nav="users">Access</button>
+          <button class="nav-link" data-nav="casestudy">Case Study</button>
+        </nav>
+
+        <div class="header-account">
+          <label for="activeUserSelect" class="sr-only">Active user account</label>
+          <div class="user-switcher" title="Switch active user to test role-based access">
+            <span class="user-dot" id="activeUserDot" aria-hidden="true"></span>
+            <select id="activeUserSelect" aria-label="Switch active user"></select>
+          </div>
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation menu" aria-expanded="false">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <path d="M3 5.5H17M3 10H17M3 14.5H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile nav drawer -->
+      <nav class="mobile-nav" id="mobileNav" hidden aria-label="Mobile navigation">
+        <button class="nav-link active" data-nav="overview">Overview</button>
+        <button class="nav-link" data-nav="inventory">Inventory</button>
+        <button class="nav-link" data-nav="alerts">Alerts</button>
+        <button class="nav-link" data-nav="audit">Audit Log</button>
+        <button class="nav-link" data-nav="users">Access &amp; Users</button>
+        <button class="nav-link" data-nav="casestudy">Case Study</button>
+      </nav>
+    </header>
+
+    <!-- Main View Container -->
+    <main class="main-content" id="mainContent">
+      <!-- ==================== OVERVIEW VIEW ==================== -->
+      <section class="view active" id="view-overview" aria-labelledby="overviewHeading">
+        <div class="page-intro">
+          <div class="intro-copy">
+            <p class="eyebrow">Daily Store Desk · Sample Local Ledger</p>
+            <h1 id="overviewHeading">Track every batch before it expires, and keep every count honest.</h1>
+            <p class="lead">
+              A straightforward pharmacy inventory system designed around batch-level expiry dates,
+              FEFO (First Expiry, First Out) dispensing, timely alerts, and a clear audit trail
+              for every receipt, issue, and stock adjustment.
+            </p>
+            <div class="intro-actions">
+              <button class="btn btn-primary" data-goto="inventory">Open Inventory Ledger</button>
+              <button class="btn btn-secondary" id="quickIssueBtn">Issue Stock (FEFO)</button>
+              <button class="btn btn-ghost" data-goto="audit" data-subtab="reconcile">Run Physical Count</button>
+            </div>
+          </div>
+          <aside class="desk-note" aria-label="Today's store context">
+            <div class="note-row">
+              <span>Date</span>
+              <strong class="mono" id="todayDateLabel">—</strong>
+            </div>
+            <div class="note-row">
+              <span>Signed in as</span>
+              <strong id="signedInLabel">—</strong>
+            </div>
+            <div class="note-row">
+              <span>Alert window</span>
+              <strong id="alertWindowLabel">45 days</strong>
+            </div>
+            <div class="note-row">
+              <span>Compliance guide</span>
+              <strong>WHO TRS 1025 · CDSCO</strong>
+            </div>
+            <p class="note-footnote">
+              This working prototype stores sample records in your browser so you can add batches,
+              dispense stock, or reconcile counts without a backend server.
+              <button class="link-btn" id="resetDemoBtn" type="button">Reset sample data</button>
+            </p>
+          </aside>
+        </div>
+
+        <!-- Typographic summary strip -->
+        <div class="summary-strip" role="region" aria-label="Inventory status summary">
+          <button class="summary-cell" data-goto="inventory" data-filter="all">
+            <span class="summary-num" id="statTotalBatches">0</span>
+            <span class="summary-label">Active batches tracked</span>
+            <span class="summary-sub" id="statTotalMeds">0 medicines</span>
+          </button>
+          <button class="summary-cell tone-danger" data-goto="alerts" data-alerttab="expired">
+            <span class="summary-num" id="statExpired">0</span>
+            <span class="summary-label">Expired batches</span>
+            <span class="summary-sub">Blocked from issue</span>
+          </button>
+          <button class="summary-cell tone-warn" data-goto="alerts" data-alerttab="near">
+            <span class="summary-num" id="statNearExpiry">0</span>
+            <span class="summary-label">Near expiry</span>
+            <span class="summary-sub" id="statNearSub">Within 45 days</span>
+          </button>
+          <button class="summary-cell tone-info" data-goto="alerts" data-alerttab="low">
+            <span class="summary-num" id="statLowStock">0</span>
+            <span class="summary-label">Low on stock</span>
+            <span class="summary-sub">Below reorder level</span>
+          </button>
+          <button class="summary-cell" data-goto="audit">
+            <span class="summary-num" id="statAudits">0</span>
+            <span class="summary-label">Audit entries logged</span>
+            <span class="summary-sub">Receipts, issues &amp; checks</span>
+          </button>
+        </div>
+
+        <!-- Two-column editorial workspace -->
+        <div class="split-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Needs attention today</h2>
+                <p class="panel-sub">Expired stock is separated automatically and cannot be issued to patients.</p>
+              </div>
+              <button class="link-btn" data-goto="alerts">View all alerts</button>
+            </div>
+            <div id="overviewAttentionList" class="attention-list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Recent ledger entries</h2>
+                <p class="panel-sub">Every stock change records who made it, when, and why.</p>
+              </div>
+              <button class="link-btn" data-goto="audit">Full audit log</button>
+            </div>
+            <div id="overviewRecentLogs" class="activity-list"></div>
+          </div>
+        </div>
+
+        <!-- Concrete FEFO illustration -->
+        <section class="panel fefo-showcase" aria-labelledby="fefoHeading">
+          <div class="panel-head">
+            <div>
+              <h2 id="fefoHeading">How FEFO (First Expiry, First Out) picks stock</h2>
+              <p class="panel-sub">
+                Instead of guessing which box on the shelf is oldest, the ledger ranks valid batches by expiry date.
+              </p>
+            </div>
+            <div class="inline-control">
+              <label for="fefoSampleSelect">Medicine:</label>
+              <select id="fefoSampleSelect"></select>
+            </div>
+          </div>
+          <div id="fefoTimeline" class="fefo-list"></div>
+        </section>
+      </section>
+
+      <!-- ==================== INVENTORY VIEW ==================== -->
+      <section class="view" id="view-inventory" aria-labelledby="inventoryHeading">
+        <div class="view-header">
+          <div>
+            <h1 id="inventoryHeading">Inventory &amp; Batch Register</h1>
+            <p class="view-sub">Batch-wise stock records sorted by earliest expiry date first (FEFO).</p>
+          </div>
+          <div class="view-actions">
+            <button class="btn btn-secondary" id="exportInventoryCsvBtn">Export CSV</button>
+            <button class="btn btn-secondary" id="printInventoryBtn">Print Sheet</button>
+            <button class="btn btn-secondary" id="inventoryIssueBtn">Issue Stock</button>
+            <button class="btn btn-primary" id="addBatchBtn">+ Add Batch</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-wrap">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M10.7 10.7L13.8 13.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <input type="search" id="invSearch" placeholder="Search medicine, batch number, or shelf..." aria-label="Search inventory" />
+          </div>
+
+          <select id="invCategoryFilter" aria-label="Filter by category">
+            <option value="all">All categories</option>
+          </select>
+
+          <select id="invStatusFilter" aria-label="Filter by status">
+            <option value="all">All active statuses</option>
+            <option value="healthy">Healthy stock</option>
+            <option value="near">Near expiry</option>
+            <option value="expired">Expired</option>
+            <option value="low">Low stock</option>
+            <option value="quarantined">Quarantined / Disposed</option>
+          </select>
+
+          <select id="invSort" aria-label="Sort inventory">
+            <option value="fefo">Sort: Earliest expiry (FEFO)</option>
+            <option value="name">Sort: Medicine A–Z</option>
+            <option value="qty-asc">Sort: Quantity low to high</option>
+            <option value="qty-desc">Sort: Quantity high to low</option>
+          </select>
+        </div>
+
+        <div class="table-meta" id="inventoryResultMeta"></div>
+
+        <div class="table-wrap">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Medicine</th>
+                <th>Batch No.</th>
+                <th>Shelf</th>
+                <th>Expiry Date</th>
+                <th class="num">Qty</th>
+                <th class="num">Reorder</th>
+                <th>Status</th>
+                <th class="actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== ALERTS VIEW ==================== -->
+      <section class="view" id="view-alerts" aria-labelledby="alertsHeading">
+        <div class="view-header">
+          <div>
+            <h1 id="alertsHeading">Expiry &amp; Stock Alerts</h1>
+            <p class="view-sub">Separate monitoring for expired, near-expiry, low-stock, and quarantined batches.</p>
+          </div>
+          <div class="view-actions threshold-control">
+            <label for="nearExpiryDaysInput">Near-expiry warning window:</label>
+            <select id="nearExpiryDaysInput">
+              <option value="30">30 days</option>
+              <option value="45">45 days</option>
+              <option value="60">60 days</option>
+              <option value="90">90 days</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ethical-banner">
+          <strong>Safety &amp; disposal reminder:</strong> Never dispense an expired batch.
+          Move expired stock out of active dispensing shelves into quarantine immediately and follow
+          applicable biomedical / CDSCO disposal guidelines.
+        </div>
+
+        <div class="subtabs" role="tablist" aria-label="Alert categories">
+          <button class="subtab active" role="tab" data-alerttab="expired">
+            Expired <span class="tab-badge" id="alertTabExpiredCount">0</span>
+          </button>
+          <button class="subtab" role="tab" data-alerttab="near">
+            Near Expiry <span class="tab-badge" id="alertTabNearCount">0</span>
+          </button>
+          <button class="subtab" role="tab" data-alerttab="low">
+            Low Stock <span class="tab-badge" id="alertTabLowCount">0</span>
+          </button>
+          <button class="subtab" role="tab" data-alerttab="quarantined">
+            Quarantined / Disposed <span class="tab-badge" id="alertTabQuarCount">0</span>
+          </button>
+        </div>
+
+        <div id="alertsContent" class="alerts-grid"></div>
+      </section>
+
+      <!-- ==================== AUDIT LOG & RECONCILIATION VIEW ==================== -->
+      <section class="view" id="view-audit" aria-labelledby="auditHeading">
+        <div class="view-header">
+          <div>
+            <h1 id="auditHeading">Inventory Audit &amp; History</h1>
+            <p class="view-sub">Compare physical shelf counts with ledger figures and trace every stock transaction.</p>
+          </div>
+          <div class="view-actions">
+            <button class="btn btn-secondary" id="exportAuditCsvBtn">Export Audit CSV</button>
+            <button class="btn btn-secondary" id="printAuditBtn">Print Report</button>
+          </div>
+        </div>
+
+        <div class="subtabs" role="tablist" aria-label="Audit views">
+          <button class="subtab active" role="tab" data-audittab="history">Audit Trail</button>
+          <button class="subtab" role="tab" data-audittab="reconcile">Physical Stock Count</button>
+        </div>
+
+        <!-- Audit Trail Pane -->
+        <div id="audit-pane-history">
+          <div class="toolbar">
+            <div class="search-wrap">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M10.7 10.7L13.8 13.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+              <input type="search" id="auditSearch" placeholder="Search audit ID, medicine, batch, user, or note..." aria-label="Search audit log" />
+            </div>
+            <select id="auditTypeFilter" aria-label="Filter by transaction type">
+              <option value="all">All event types</option>
+              <option value="Receipt">Receipt (stock in)</option>
+              <option value="Issue">Issue (dispensed)</option>
+              <option value="Adjustment">Adjustment / Audit</option>
+              <option value="Quarantine">Quarantine</option>
+              <option value="Disposal">Disposal</option>
+              <option value="Access">Access change</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Audit ID</th>
+                  <th>Timestamp</th>
+                  <th>User</th>
+                  <th>Type</th>
+                  <th>Batch</th>
+                  <th>Stock Change</th>
+                  <th>Reason / Notes</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Physical Reconciliation Pane -->
+        <div id="audit-pane-reconcile" hidden>
+          <div class="panel reconcile-intro">
+            <div>
+              <h2>Physical vs. Digital Stock Verification</h2>
+              <p class="panel-sub">
+                Enter the actual count spotted on the shelf. Any difference is flagged immediately.
+                Saving reconciliation updates the batch quantity and writes an accountable audit record.
+              </p>
+            </div>
+            <div class="reconcile-actions">
+              <span class="mono muted" id="discrepancyCountLabel">0 discrepancies entered</span>
+              <button class="btn btn-primary" id="commitReconcileBtn">Save Checked Counts</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Medicine</th>
+                  <th>Batch No.</th>
+                  <th>Shelf</th>
+                  <th class="num">System Qty</th>
+                  <th class="num">Physical Count</th>
+                  <th class="num">Difference</th>
+                  <th>Observation</th>
+                </tr>
+              </thead>
+              <tbody id="reconcileTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ACCESS & USERS VIEW ==================== -->
+      <section class="view" id="view-users" aria-labelledby="usersHeading">
+        <div class="view-header">
+          <div>
+            <h1 id="usersHeading">Access &amp; User Roles</h1>
+            <p class="view-sub">
+              Administrators manage accounts and permissions; pharmacy staff handle day-to-day stock, alerts, and audits.
+            </p>
+          </div>
+          <div class="view-actions">
+            <button class="btn btn-primary" id="addUserBtn">+ Add User</button>
+          </div>
+        </div>
+
+        <div id="accessNotice" class="ethical-banner neutral" hidden></div>
+
+        <div class="split-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Staff &amp; administrator accounts</h2>
+                <p class="panel-sub">Use the account switcher in the header to test how the interface responds to each role.</p>
+              </div>
+            </div>
+            <div class="table-wrap compact">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th class="actions-col">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Pharmacy Staff permissions</h2>
+                <p class="panel-sub">Toggling a permission immediately enforces it across the entire application.</p>
+              </div>
+            </div>
+            <div id="permissionsList" class="permissions-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== CASE STUDY VIEW ==================== -->
+      <section class="view" id="view-casestudy" aria-labelledby="caseHeading">
+        <div class="article-wrap">
+          <header class="article-header">
+            <p class="eyebrow">SEPM Case Study · Course 22AI51 · Ballari Institute of Technology &amp; Management</p>
+            <h1 id="caseHeading">Digital Pharmacy Stock Expiry and Inventory Audit System</h1>
+            <p class="lead">
+              Department of Artificial Intelligence &amp; Machine Learning — presented by E Joshna, E Veena,
+              G Pavithra, and J Saniya. Guided by Mrs. P Asha Jyothi (Faculty Coordinator) and
+              Dr. B.M. Vidyavathi (Head of Department).
+            </p>
+          </header>
+
+          <!-- Case Study Profile Table -->
+          <section class="article-section">
+            <h2>Case study profile</h2>
+            <table class="profile-table">
+              <tbody>
+                <tr>
+                  <th>Course &amp; code</th>
+                  <td>Software Engineering &amp; Project Management (22AI51)</td>
+                </tr>
+                <tr>
+                  <th>Case study type</th>
+                  <td>Ethical / Professional &middot; Design / Product</td>
+                </tr>
+                <tr>
+                  <th>Source of case</th>
+                  <td>Pharmacy inventory management and medicine storage guidelines (WHO, CDSCO)</td>
+                </tr>
+                <tr>
+                  <th>Duration &amp; mode</th>
+                  <td>2 weeks, group of 4</td>
+                </tr>
+                <tr>
+                  <th>Scope note</th>
+                  <td>The original presentation covers analysis and design. This site adds a lightweight browser prototype to demonstrate those workflows interactively.</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section class="article-section">
+            <h2>Abstract &amp; problem</h2>
+            <p>
+              Manual stock registers and disconnected spreadsheets make it surprisingly easy to miss an
+              expiring batch during a busy shift. In a pharmacy, that isn't just a bookkeeping loss —
+              it risks unsafe dispensing and avoidable medicine wastage.
+            </p>
+            <p>
+              This system centralises medicine, batch number, shelf location, quantity, and expiry date
+              in one place. It flags near-expiry, expired, and low-stock items early, encourages FEFO
+              (First Expiry, First Out) picking, and logs every stock receipt, issue, and audit adjustment
+              for accountability.
+            </p>
+          </section>
+
+          <section class="article-section">
+            <h2>Requirements at a glance</h2>
+            <div class="two-col-list">
+              <div>
+                <h3>Functional requirements</h3>
+                <ul>
+                  <li>Add, update, search, and view medicine and batch records</li>
+                  <li>Generate near-expiry, expired-stock, and low-stock alerts</li>
+                  <li>Support FEFO selection and block dispensing of expired stock</li>
+                  <li>Record stock receipts, issues, adjustments, and audit history</li>
+                  <li>Compare physical shelf counts with digital records</li>
+                </ul>
+              </div>
+              <div>
+                <h3>Non-functional requirements</h3>
+                <ul>
+                  <li><strong>Usability:</strong> clear, scannable layout suited to busy counters</li>
+                  <li><strong>Accuracy:</strong> batch-level validation and date-based status rules</li>
+                  <li><strong>Security:</strong> role-based access for Admin vs. Pharmacy Staff</li>
+                  <li><strong>Reliability:</strong> traceable, append-only audit entries</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <!-- Clean Fixed UML Diagrams -->
+          <section class="article-section">
+            <h2>System design models</h2>
+            <p class="muted">
+              Updated versions of the diagrams from Section 6 of the presentation — resolving the label
+              overlap in Figure 1, centering Figure 2 with an explicit alert decision branch, and adding
+              methods plus an <code>Alert</code> entity in Figure 3.
+            </p>
+
+            <figure class="diagram-figure">
+              <div id="diagramUseCase" class="diagram-box"></div>
+              <figcaption><strong>Figure 1:</strong> Use case diagram showing Admin and Pharmacy Staff interactions, with audit logging and expiry segregation.</figcaption>
+            </figure>
+
+            <figure class="diagram-figure">
+              <div id="diagramWorkflow" class="diagram-box"></div>
+              <figcaption><strong>Figure 2:</strong> System workflow from batch entry through expiry/stock evaluation to alert handling and audit logging.</figcaption>
+            </figure>
+
+            <figure class="diagram-figure">
+              <div id="diagramClass" class="diagram-box"></div>
+              <figcaption><strong>Figure 3:</strong> Class diagram of the pharmacy data model including attributes, key operations, and the <code>Alert</code> entity.</figcaption>
+            </figure>
+          </section>
+
+          <!-- Alternative Solutions Comparison Table -->
+          <section class="article-section">
+            <h2>Alternative solutions compared</h2>
+            <div class="table-wrap">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th>Approach</th>
+                    <th>Strengths</th>
+                    <th>Limitations</th>
+                    <th>Recommendation</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Manual paper registers</strong></td>
+                    <td>Very low upfront cost; no hardware needed</td>
+                    <td>Time-consuming checks, handwriting errors, missed expiry dates, weak audit trail</td>
+                    <td>Not suitable for multi-batch stock</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Spreadsheets (Excel)</strong></td>
+                    <td>Easier sorting and searching than paper</td>
+                    <td>Alerts, FEFO checks, and tamper-resistant logs still depend on manual effort</td>
+                    <td>Temporary aid for tiny inventories</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Digital stock &amp; audit system</strong></td>
+                    <td>Automatic expiry/low-stock alerts, FEFO picking, role-based access, accountable logs</td>
+                    <td>Requires initial entry discipline and periodic physical verification</td>
+                    <td><strong>Recommended</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="article-section">
+            <h2>Ethics, sustainability &amp; references</h2>
+            <ul>
+              <li>Supports safe medicine availability and reduces avoidable wastage.</li>
+              <li>Protects confidential stock records by restricting edits to authorised staff.</li>
+              <li>Records every change accurately and prevents expired medicines from being issued.</li>
+              <li>Segregates expired stock so staff can follow proper disposal guidelines.</li>
+              <li>Cuts down on daily paper registers and printed stock sheets.</li>
+            </ul>
+
+            <h3 class="mt-lg">References</h3>
+            <ol class="ref-list">
+              <li>World Health Organization (WHO), <em>Good Storage and Distribution Practices for Medical Products</em>, Technical Report Series No. 1025, Annex 7 (2020).</li>
+              <li>Central Drugs Standard Control Organisation (CDSCO), Ministry of Health &amp; Family Welfare, Government of India — drug storage &amp; compliance guidelines.</li>
+              <li>Pressman, R. S., &amp; Maxim, B. R., <em>Software Engineering: A Practitioner's Approach</em>, McGraw-Hill.</li>
+              <li>Sommerville, I., <em>Software Engineering</em>, Pearson.</li>
+            </ol>
+          </section>
+
+          <section class="article-section credits-box">
+            <div>
+              <h3>Presented by</h3>
+              <ul class="plain-list">
+                <li>E Joshna <span class="mono muted">3BR24AI036</span></li>
+                <li>E Veena <span class="mono muted">3BR24AI038</span></li>
+                <li>G Pavithra <span class="mono muted">3BR24AI041</span></li>
+                <li>J Saniya <span class="mono muted">3BR24AI057</span></li>
+              </ul>
+            </div>
+            <div>
+              <h3>Faculty guidance</h3>
+              <p><strong>Mrs. P Asha Jyothi</strong><br />Assistant Professor, Dept. of AIML</p>
+              <p class="mt-sm"><strong>Dr. B.M. Vidyavathi</strong><br />Professor &amp; Head of Department, Dept. of AIML</p>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>Pharmacy Stock Ledger — SEPM Case Study (22AI51), Dept. of AIML, BITM Ballari</span>
+        <span>Built as a local browser prototype &middot; Physical verification remains essential.</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== MODAL: ADD / RECEIVE BATCH ==================== -->
+  <div class="modal-backdrop" id="batchModal" hidden role="dialog" aria-modal="true" aria-labelledby="batchModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="batchModalTitle">Add Medicine Batch</h2>
+        <button class="modal-close" data-close="batchModal" aria-label="Close modal">&times;</button>
+      </div>
+      <form id="batchForm" class="modal-body">
+        <div class="form-grid">
+          <div class="field span-2">
+            <label for="bfMedicine">Medicine name</label>
+            <input type="text" id="bfMedicine" list="existingMedicinesList" required placeholder="e.g. Paracetamol 500mg" />
+            <datalist id="existingMedicinesList"></datalist>
+          </div>
+          <div class="field">
+            <label for="bfCategory">Category</label>
+            <select id="bfCategory" required>
+              <option>Analgesic</option>
+              <option>Antibiotic</option>
+              <option>Antidiabetic</option>
+              <option>Gastrointestinal</option>
+              <option>Respiratory</option>
+              <option>Allergy</option>
+              <option>Cardiac</option>
+              <option>Vitamin / Supplement</option>
+              <option>Hydration</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="bfBatchNo">Batch number</label>
+            <input type="text" id="bfBatchNo" class="mono" required placeholder="e.g. PC26-205" />
+          </div>
+          <div class="field">
+            <label for="bfExpiry">Expiry date</label>
+            <input type="date" id="bfExpiry" required />
+          </div>
+          <div class="field">
+            <label for="bfQty">Quantity received</label>
+            <input type="number" id="bfQty" min="1" step="1" required placeholder="e.g. 60" />
+          </div>
+          <div class="field">
+            <label for="bfUnit">Unit</label>
+            <select id="bfUnit">
+              <option value="strips">strips</option>
+              <option value="bottles">bottles</option>
+              <option value="vials">vials</option>
+              <option value="sachets">sachets</option>
+              <option value="packs">packs</option>
+              <option value="tubes">tubes</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="bfReorder">Low-stock threshold</label>
+            <input type="number" id="bfReorder" min="1" step="1" value="20" required />
+          </div>
+          <div class="field">
+            <label for="bfShelf">Shelf / rack location</label>
+            <input type="text" id="bfShelf" class="mono" required placeholder="e.g. Rack A2" />
+          </div>
+          <div class="field span-2">
+            <label for="bfNote">Receipt note (supplier / invoice)</label>
+            <input type="text" id="bfNote" placeholder="e.g. Received from Karnataka Pharma Distributors, Inv #4182" />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="batchModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Batch &amp; Log Receipt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ISSUE STOCK (FEFO) ==================== -->
+  <div class="modal-backdrop" id="issueModal" hidden role="dialog" aria-modal="true" aria-labelledby="issueModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="issueModalTitle">Issue Stock (FEFO)</h2>
+        <button class="modal-close" data-close="issueModal" aria-label="Close modal">&times;</button>
+      </div>
+      <form id="issueForm" class="modal-body">
+        <div class="field">
+          <label for="ifMedicine">Select medicine</label>
+          <select id="ifMedicine" required></select>
+        </div>
+        <div class="field">
+          <label for="ifBatch">Batch to issue from (earliest valid expiry pre-selected)</label>
+          <select id="ifBatch" required></select>
+          <p class="field-hint" id="ifFefoHint"></p>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="ifQty">Quantity to issue</label>
+            <input type="number" id="ifQty" min="1" step="1" required placeholder="e.g. 5" />
+          </div>
+          <div class="field">
+            <label for="ifReason">Issued to / reason</label>
+            <input type="text" id="ifReason" required placeholder="e.g. Counter dispensing / Ward 2" />
+          </div>
+        </div>
+        <div id="ifOverrideWrap" class="field override-warn" hidden>
+          <label for="ifOverrideReason">Reason for not picking the earliest-expiring batch (logged)</label>
+          <input type="text" id="ifOverrideReason" placeholder="e.g. Earlier batch box seal inspection pending" />
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="issueModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="issueSubmitBtn">Confirm Issue</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADJUST / RECEIVE TO EXISTING BATCH ==================== -->
+  <div class="modal-backdrop" id="adjustModal" hidden role="dialog" aria-modal="true" aria-labelledby="adjustModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="adjustModalTitle">Adjust Batch Stock</h2>
+        <button class="modal-close" data-close="adjustModal" aria-label="Close modal">&times;</button>
+      </div>
+      <form id="adjustForm" class="modal-body">
+        <input type="hidden" id="afBatchId" />
+        <div class="modal-context" id="afContext"></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="afAction">Adjustment type</label>
+            <select id="afAction" required>
+              <option value="Receipt">Add received stock (+)</option>
+              <option value="Adjustment">Set exact counted quantity (=)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="afQty">Quantity</label>
+            <input type="number" id="afQty" min="0" step="1" required />
+          </div>
+          <div class="field span-2">
+            <label for="afReason">Reason (required for audit log)</label>
+            <input type="text" id="afReason" required placeholder="e.g. Supplier replenishment or physical recount" />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="adjustModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save &amp; Record Audit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD USER ==================== -->
+  <div class="modal-backdrop" id="userModal" hidden role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h2 id="userModalTitle">Add User Account</h2>
+        <button class="modal-close" data-close="userModal" aria-label="Close modal">&times;</button>
+      </div>
+      <form id="userForm" class="modal-body">
+        <div class="field">
+          <label for="ufName">Full name</label>
+          <input type="text" id="ufName" required placeholder="e.g. R. Kulkarni" />
+        </div>
+        <div class="field">
+          <label for="ufRole">Role</label>
+          <select id="ufRole">
+            <option value="Pharmacy Staff">Pharmacy Staff</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="userModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="diagrams.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
